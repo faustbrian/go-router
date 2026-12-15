@@ -192,6 +192,25 @@ func (b *Builder) Register(route Route) error {
 	return nil
 }
 
+// RegisterAll registers routes in order as one transaction: when any route is
+// rejected, the routes this call already accepted are removed again and the
+// first error is returned, so the builder keeps its previous route set. It
+// otherwise follows Register, including deferring conflicts to Compile.
+func (b *Builder) RegisterAll(routes ...Route) error {
+	if b == nil {
+		return &Error{Kind: ErrCompileState, Field: "builder", Detail: "nil builder"}
+	}
+	registered := len(b.routes)
+	for _, route := range routes {
+		if err := b.Register(route); err != nil {
+			clear(b.routes[registered:])
+			b.routes = b.routes[:registered]
+			return err
+		}
+	}
+	return nil
+}
+
 // PendingRoutes returns independent collection copies in registration order,
 // including after successful compilation. Handlers and middleware functions
 // remain shared caller-owned values. A nil builder returns nil.

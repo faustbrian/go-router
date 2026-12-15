@@ -25,6 +25,18 @@
       "coverage_required": false,
       "build_required": true,
       "build_tags": []
+    },
+    {
+      "module_directory": ".",
+      "directory": "signedurl",
+      "name": "signedurl",
+      "import_path": "github.com/faustbrian/go-router/v2/signedurl",
+      "kind": "public",
+      "production": true,
+      "executable": true,
+      "coverage_required": true,
+      "build_required": true,
+      "build_tags": []
     }
   ]
 }

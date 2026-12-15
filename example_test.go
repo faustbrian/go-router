@@ -80,3 +80,25 @@ func ExampleRouter_URL() {
 	fmt.Println(generated)
 	// Output: https://acme.example.com/users/42?tab=profile
 }
+
+func ExampleGet() {
+	show := http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		fmt.Fprint(writer, "user ", request.PathValue("id"))
+	})
+	builder := router.New()
+	if err := builder.RegisterAll(
+		router.Get("/users/{id}", show).Named("users.show"),
+		router.Delete("/users/{id}", show).Named("users.delete"),
+	); err != nil {
+		panic(err)
+	}
+	compiled, err := builder.Compile()
+	if err != nil {
+		panic(err)
+	}
+	response := httptest.NewRecorder()
+	compiled.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/users/42", nil))
+	path, _ := compiled.Path("users.delete", router.Param("id", "42"))
+	fmt.Println(response.Body.String(), path)
+	// Output: user 42 /users/42
+}

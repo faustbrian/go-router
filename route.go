@@ -72,6 +72,53 @@ type Route struct {
 	Source string
 }
 
+// Get returns a GET route descriptor for path and handler; GET also serves
+// HEAD as documented on Route.Methods. The shorthand constructors only fill
+// Methods, Path and Handler: they register nothing and keep no state, so a
+// descriptor is validated when Builder.Register or RegisterAll receives it
+// and route conflicts are still reported by Compile.
+func Get(path string, handler http.Handler) Route { return methodRoute(http.MethodGet, path, handler) }
+
+// Post returns a POST route descriptor; see Get for validation timing.
+func Post(path string, handler http.Handler) Route {
+	return methodRoute(http.MethodPost, path, handler)
+}
+
+// Put returns a PUT route descriptor; see Get for validation timing.
+func Put(path string, handler http.Handler) Route { return methodRoute(http.MethodPut, path, handler) }
+
+// Patch returns a PATCH route descriptor; see Get for validation timing.
+func Patch(path string, handler http.Handler) Route {
+	return methodRoute(http.MethodPatch, path, handler)
+}
+
+// Delete returns a DELETE route descriptor; see Get for validation timing.
+func Delete(path string, handler http.Handler) Route {
+	return methodRoute(http.MethodDelete, path, handler)
+}
+
+func methodRoute(method, path string, handler http.Handler) Route {
+	return Route{Methods: []string{method}, Path: path, Handler: handler}
+}
+
+// Named returns a copy of route with Name replaced. The receiver is unchanged;
+// name rules and uniqueness are checked by Register and Compile.
+func (route Route) Named(name string) Route {
+	named := cloneRoute(route)
+	named.Name = name
+	return named
+}
+
+// With returns a copy of route with middleware appended as route-local layers
+// after any existing ones. The receiver's slice is never shared or extended,
+// and route-local layers cannot be excluded. Register rejects nil middleware
+// functions, like any other route-local layer.
+func (route Route) With(middleware ...NamedMiddleware) Route {
+	extended := cloneRoute(route)
+	extended.Middleware = append(extended.Middleware, middleware...)
+	return extended
+}
+
 func cloneRoute(route Route) Route {
 	cloned := route
 	cloned.Methods = append([]string(nil), route.Methods...)

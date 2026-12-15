@@ -6,6 +6,11 @@
 
 - `New(options ...Option) *Builder` creates single-owner startup state.
 - `Builder.Register(Route) error` validates and copies a descriptor.
+- `Builder.RegisterAll(...Route) error` registers several descriptors in
+  order and removes them all again if any is rejected.
+- `Get`, `Post`, `Put`, `Patch` and `Delete` build one-method descriptors;
+  `Route.Named` and `Route.With` return copies with a name or appended
+  route-local middleware. They register nothing on their own.
 - `Builder.Group(GroupOptions, func(*Builder) error) error` transactionally
   flattens nested routes.
 - `Builder.Mount(string, http.Handler, MountOptions) error` adds an ordinary
@@ -54,6 +59,21 @@ relative path. `NewBaseURL` validates an immutable trusted HTTP authority and
 encoding. Parameter names follow the complete `ServeMux` Go-identifier rule,
 including leading underscores and Unicode letters; generation performs no
 reflection or implicit identifier lookup.
+
+## Test support
+
+`routertest.NewClient(TestingT, http.Handler)` returns a `Client` whose
+`Get`, `Delete`, `PostJSON` and `Request(...).Send()` record a `Response`.
+`Response` asserts status, headers, cookies, body fragments and JSON values
+at dot-separated paths, returning itself so assertions chain.
+
+## Signed URLs
+
+Package `signedurl` provides `Sign(string, *url.URL, []byte, time.Time)`,
+`Verify(*http.Request, [][]byte, time.Time)` and
+`Middleware([][]byte, func() time.Time)`. Keys hold at least
+`MinimumKeyBytes`; errors match `ErrInvalidKey`, `ErrInvalidURL`,
+`ErrInvalidSignature`, `ErrExpired` or `ErrNilClock`.
 
 ## Errors
 
