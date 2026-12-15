@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_at": "2026-09-24",
+  "reviewed_at": "2026-12-15",
   "review_interval_days": 90,
   "authorities": [
     {
@@ -32,7 +32,7 @@
       "kind": "releases",
       "version": "",
       "url": "https://go.dev/dl/?mode=json&include=all",
-      "sha256": "1ed915f72633d0a72eaa2f462740153db4fe347cb56f7d1e25ec44868568f13e",
+      "sha256": "bdf57b5d37a9261f68956a8c2ff0cc9bef6473ac86a5c1bf37904b3dd342c941",
       "specifications": ["Go 1.26.6 net/http and net/url contracts"]
     },
     {
@@ -64,7 +64,7 @@
       "kind": "errata",
       "version": "",
       "url": "https://errata.rfc-editor.org/search/?rfc_number=9110&presentation=records",
-      "sha256": "cec32fd170146656d933f627b512f2e027ae5c3592f5ec7760c3627493b30505",
+      "sha256": "bdd312bd1c1dc5b04ac86286bf6f1eca35fb70371c3900d8638fe98ba16c963f",
       "specifications": ["RFC 9110 HTTP Semantics"]
     },
     {
@@ -80,7 +80,7 @@
       "kind": "errata",
       "version": "",
       "url": "https://errata.rfc-editor.org/search/?rfc_number=9112&presentation=records",
-      "sha256": "a5ae806691a53451d26294166e69b73b87af747db0a1949416e52b0d22e9906e",
+      "sha256": "9e665a9451aa01a6bded7b47c918d0e4952bc0988895b7e2c09671e651eec4d6",
       "specifications": ["RFC 9112 HTTP/1.1 request-target forms"]
     }
   ]
