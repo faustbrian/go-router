@@ -106,6 +106,12 @@ func (b *Builder) Register(route Route) error
     Successful routes cannot subsequently be removed; copying collections does
     not copy callbacks.
 
+func (b *Builder) RegisterAll(routes ...Route) error
+    RegisterAll registers routes in order as one transaction: when any route
+    is rejected, the routes this call already accepted are removed again and
+    the first error is returned, so the builder keeps its previous route set.
+    It otherwise follows Register, including deferring conflicts to Compile.
+
 type Error struct {
 	// Kind is the underlying category returned by Unwrap; nil has no category.
 	Kind error
@@ -357,6 +363,35 @@ type Route struct {
     Route is an explicit route descriptor. Builder.Register copies every slice
     and map before retaining it.
 
+func Delete(path string, handler http.Handler) Route
+    Delete returns a DELETE route descriptor; see Get for validation timing.
+
+func Get(path string, handler http.Handler) Route
+    Get returns a GET route descriptor for path and handler; GET also serves
+    HEAD as documented on Route.Methods. The shorthand constructors only
+    fill Methods, Path and Handler: they register nothing and keep no state,
+    so a descriptor is validated when Builder.Register or RegisterAll receives
+    it and route conflicts are still reported by Compile.
+
+func Patch(path string, handler http.Handler) Route
+    Patch returns a PATCH route descriptor; see Get for validation timing.
+
+func Post(path string, handler http.Handler) Route
+    Post returns a POST route descriptor; see Get for validation timing.
+
+func Put(path string, handler http.Handler) Route
+    Put returns a PUT route descriptor; see Get for validation timing.
+
+func (route Route) Named(name string) Route
+    Named returns a copy of route with Name replaced. The receiver is unchanged;
+    name rules and uniqueness are checked by Register and Compile.
+
+func (route Route) With(middleware ...NamedMiddleware) Route
+    With returns a copy of route with middleware appended as route-local layers
+    after any existing ones. The receiver's slice is never shared or extended,
+    and route-local layers cannot be excluded. Nil middleware functions are
+    reported by Compile, like any other route-local layer.
+
 type RouteInfo struct {
 	// Name is the optional stable route name after group composition.
 	Name string
@@ -497,6 +532,98 @@ func Serve(testingT TestingT, handler http.Handler, method, target string) *http
 
 TYPES
 
+type Client struct {
+	// Has unexported fields.
+}
+    Client sends in-memory requests to one handler and returns responses with
+    chainable assertions. It holds the explicit TestingT for every report and
+    no context, server or cookie jar: each request is independent and uses
+    context.Background. A Client is safe to reuse sequentially; concurrent use
+    is limited by the handler's own synchronization and the TestingT value.
+
+func NewClient(testingT TestingT, handler http.Handler) *Client
+    NewClient returns a client for handler that reports failures through
+    testingT. A nil handler is reported when a request is sent.
+
+func (client *Client) Delete(target string) *Response
+    Delete sends a bodyless DELETE request to target.
+
+func (client *Client) Get(target string) *Response
+    Get sends a bodyless GET request to target.
+
+func (client *Client) PostJSON(target string, value any) *Response
+    PostJSON sends value encoded as a JSON POST body to target.
+
+func (client *Client) Request(method, target string) *Request
+    Request starts a request description that Send executes. Nothing is sent
+    until Send, so headers, cookies and a body can be added in any order.
+
+type Request struct {
+	// Has unexported fields.
+}
+    Request describes one pending in-memory request. Its methods mutate and
+    return the same value; it is not safe for concurrent use.
+
+func (request *Request) Send() *Response
+    Send executes the request synchronously against the client's handler.
+    An invalid method or target, a nil cookie, a body encoding error or a nil
+    handler fails the test; if Fatalf returns, the result is a Response without
+    a recording, and its assertions report that instead of panicking.
+
+func (request *Request) WithBody(contentType string, body []byte) *Request
+    WithBody sets the request body and its Content-Type. The bytes are copied.
+
+func (request *Request) WithCookie(cookie *http.Cookie) *Request
+    WithCookie adds a request cookie. The cookie is copied when Send runs.
+
+func (request *Request) WithHeader(name, value string) *Request
+    WithHeader adds a request header value, keeping earlier values for name.
+
+func (request *Request) WithJSON(value any) *Request
+    WithJSON sets value, encoded with encoding/json, as an application/json
+    body. An encoding failure is reported by Send.
+
+type Response struct {
+
+	// Recorder is the raw recording; nil when the request could not be sent.
+	Recorder *httptest.ResponseRecorder
+	// Has unexported fields.
+}
+    Response is one recorded response with chainable assertions. Every assertion
+    reports through the client's TestingT and returns the same Response,
+    so a chain continues when a test double's Fatalf returns.
+
+func (response *Response) AssertBodyContains(fragment string) *Response
+    AssertBodyContains requires the response body to contain fragment.
+
+func (response *Response) AssertCookie(name, value string) *Response
+    AssertCookie requires a Set-Cookie for name with value. When the response
+    sets name more than once, the last one is compared, as a browser keeps it.
+
+func (response *Response) AssertCookieMissing(name string) *Response
+    AssertCookieMissing requires that the response sets no cookie name.
+
+func (response *Response) AssertHeader(name, expected string) *Response
+    AssertHeader requires the first value of the response header name to equal
+    expected. A missing header fails.
+
+func (response *Response) AssertHeaderMissing(name string) *Response
+    AssertHeaderMissing requires that the response has no header name.
+
+func (response *Response) AssertJSON(path string, expected any) *Response
+    AssertJSON requires the JSON body value at path to equal expected. A path
+    is dot-separated object keys and array indexes, such as "data.items.0.id";
+    the empty path selects the whole document, and keys containing dots cannot
+    be addressed. expected is encoded with encoding/json and compared as JSON
+    values, with numbers compared exactly, so 7 matches 7.0 but not "7".
+
+func (response *Response) AssertJSONMissing(path string) *Response
+    AssertJSONMissing requires that path selects no value in the JSON body.
+    An explicit null is present, so it fails this assertion.
+
+func (response *Response) AssertStatus(expected int) *Response
+    AssertStatus requires the recorded status code.
+
 type TestingT interface {
 	// Helper marks the caller as test support for failure locations.
 	Helper()
@@ -507,3 +634,69 @@ type TestingT interface {
     non-nil; real testing.TB values end the current test goroutine on Fatalf.
     Helpers return defensively after reporting failure even if a test double's
     Fatalf returns.
+
+package signedurl // import "github.com/faustbrian/go-router/v2/signedurl"
+
+Package signedurl signs and verifies expiring URLs with HMAC-SHA256, for links
+such as email verification or unsubscribe that must work without a session.
+Keys, expiry and the verification clock are explicit arguments: the package
+reads no configuration, keeps no global key or clock, and starts no goroutines.
+
+A signature covers the escaped path and every query parameter, including the
+expiry; it does not cover the scheme, host or fragment. Verify accepts any of
+several keys so a new signing key can be introduced while links signed with the
+previous key stay valid until that key is removed.
+
+CONSTANTS
+
+const (
+	// ExpiresParameter is the query parameter holding the Unix expiry second.
+	ExpiresParameter = "expires"
+	// SignatureParameter is the query parameter holding the unpadded
+	// base64url HMAC-SHA256 signature.
+	SignatureParameter = "signature"
+	// MinimumKeyBytes is the shortest accepted key, the HMAC-SHA256 output size.
+	MinimumKeyBytes = sha256.Size
+)
+
+VARIABLES
+
+var (
+	// ErrInvalidKey reports a missing or shorter than MinimumKeyBytes key.
+	ErrInvalidKey = errors.New("signedurl: invalid key")
+	// ErrInvalidURL reports a URL that cannot be signed: nil, opaque (such as
+	// mailto:), with a relative path (such as "*" or "users"), with a zero
+	// expiry, an unparsable query, or a query already using a reserved parameter.
+	ErrInvalidURL = errors.New("signedurl: invalid URL")
+	// ErrInvalidSignature reports a missing, malformed or non-matching
+	// signature or expiry, which includes any tampering with the signed URL.
+	ErrInvalidSignature = errors.New("signedurl: invalid signature")
+	// ErrExpired reports a correctly signed URL whose expiry is not after now.
+	ErrExpired = errors.New("signedurl: expired")
+	// ErrNilClock reports a Middleware constructed without a clock.
+	ErrNilClock = errors.New("signedurl: nil clock")
+)
+
+FUNCTIONS
+
+func Middleware(keys [][]byte, clock func() time.Time) (func(http.Handler) http.Handler, error)
+    Middleware returns router-compatible middleware that serves next only for
+    requests that Verify accepts with keys at clock(). Rejected requests get
+    403 Forbidden with no body detail and never reach next. keys are copied at
+    construction; a nil clock returns ErrNilClock, and clock is called once per
+    request.
+
+func Sign(u *url.URL, key []byte, expires time.Time) (*url.URL, error)
+    Sign returns a copy of u with the expires and signature query parameters
+    added; u is not modified. The query is re-encoded in url.Values order
+    (sorted keys), expiry is truncated to whole Unix seconds, and the fragment
+    is kept but unsigned. key must hold at least MinimumKeyBytes bytes.
+
+func Verify(request *http.Request, keys [][]byte, now time.Time) error
+    Verify checks the signature and expiry of request's URL against keys at now.
+    It returns nil when the signature matches any key and now is before the
+    expiry, ErrExpired for a valid but expired link, ErrInvalidSignature for a
+    missing, malformed or tampered one, and ErrInvalidKey when keys is empty
+    or holds a short key. Every key is tried, so verification time does not
+    reveal which key matched. Expiry is checked only after the signature,
+    so an attacker cannot learn anything from an altered expiry.

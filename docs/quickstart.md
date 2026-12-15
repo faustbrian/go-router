@@ -8,6 +8,18 @@ Create a `Builder`, call `Register` with explicit methods, path, and an
 `http.Handler`, then call `Compile`. Hand the returned `*Router` to
 `http.Server` or `service`. Read wildcards with `request.PathValue`.
 
+One-line routes use the method shorthands, which only fill `Methods`, `Path`
+and `Handler`. `Named` and `With` return modified copies, and `RegisterAll`
+registers several routes as one transaction. Invalid paths and nil handlers
+are still rejected by registration, and conflicts by `Compile`.
+
+```go
+err := builder.RegisterAll(
+    router.Get("/users/{id}", show).Named("users.show").With(audit),
+    router.Delete("/users/{id}", remove).Named("users.delete"),
+)
+```
+
 ## Group
 
 Call `Group` with `GroupOptions` and register routes in its callback. Host,
@@ -49,6 +61,32 @@ Name a route and call `Path` with `Param` values. Use `Remainder` for a
 created by `NewBaseURL`; it never reads a request or forwarding header. Query
 values use `url.Values`.
 
-All quickstarts are compiled and executed in `example_test.go`.
+## Handler tests
+
+`routertest.NewClient(t, handler)` sends in-memory requests and returns a
+`Response` whose assertions chain. Each request uses `context.Background`;
+the client keeps no cookies or context between requests.
+
+```go
+client := routertest.NewClient(t, compiled)
+client.Get("/users/7").
+    AssertStatus(http.StatusOK).
+    AssertJSON("user.id", 7).
+    AssertHeader("Content-Type", "application/json")
+```
+
+## Signed URLs
+
+`signedurl.Sign` adds `expires` and an HMAC-SHA256 `signature` to a URL;
+`signedurl.Verify` checks a request against a list of keys at an explicit
+time, and `signedurl.Middleware` answers 403 to anything it rejects. Put the
+new key first and keep the previous key in the list until its links expire.
+
+```go
+link, err := signedurl.Sign(&url.URL{Path: "/unsubscribe/42"}, current, now.Add(24*time.Hour))
+verified, err := signedurl.Middleware([][]byte{current, previous}, time.Now)
+```
+
+All quickstarts are compiled and executed in `example_test.go` files.
 
 Continue with [API Reference](api.md).

@@ -40,7 +40,8 @@ example output directives, dependency selections or specification decisions.
 Handlers and middleware remain caller-owned; comments do not certify arbitrary
 callbacks as safe for concurrent use or make their effects transactional.
 
-The configured API baseline uses full `go-doc` mode for `.` and `./routertest`.
+The configured API baseline uses full `go-doc` mode for `.`, `./routertest`
+and `./signedurl`.
 Refresh `api/v2.txt` through `golib api update`, then use `golib api check`;
 `api/baseline.txt` is historical v1 material, not this generation target.
 The native `scripts/check-docs.sh` checks local documentation links and runs

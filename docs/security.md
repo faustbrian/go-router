@@ -82,3 +82,17 @@ both mechanisms, along with unsafe, cgo, linkname, initialization hooks, and
 reflection-driven discovery.
 
 Report vulnerabilities according to [SECURITY.md](../SECURITY.md).
+
+## Signed URLs
+
+`signedurl` signatures cover the escaped path and every query parameter,
+including `expires`, but not the scheme, host or fragment: a link valid on
+one host verifies on another that shares the key, so use distinct keys per
+host or deployment when that matters. Keys must hold at least 32 bytes and
+come from the application's secret store; the package reads no environment
+or configuration. Verification tries every configured key with constant-time
+comparison and checks expiry only after the signature, so an altered expiry
+is reported as an invalid signature. Expiry has one-second resolution, and
+the caller-supplied clock is trusted. A signed link is a bearer capability:
+anyone holding it can use it until it expires, and nothing records use, so
+single-use links need their own server-side state.

@@ -24,6 +24,7 @@ api:
       packages:
         - .
         - ./routertest
+        - ./signedurl
 
 operations:
   - module: .
@@ -71,6 +72,11 @@ operations:
       - type: go-test
         packages: [.]
         fuzz: '^FuzzURLGenerationInputs$'
+        budget: 2s
+        timeout: 2m
+      - type: go-test
+        packages: [./signedurl]
+        fuzz: '^FuzzVerify$'
         budget: 2s
         timeout: 2m
   - module: .

@@ -15,6 +15,17 @@ Versioning.
 
 ## [Unreleased]
 
+### Added
+
+- Add `Get`, `Post`, `Put`, `Patch` and `Delete` route descriptor
+  shorthands, the copying `Route.Named` and `Route.With` modifiers, and
+  transactional `Builder.RegisterAll`. Registration and `Compile` validate
+  shorthand routes exactly like hand-written descriptors.
+- Add `routertest.Client` with chainable request building and response
+  assertions for status, headers, cookies, body fragments and JSON paths.
+- Add the `signedurl` package: HMAC-SHA256 `Sign`, `Verify` with key
+  rotation and an explicit clock, and a 403 `Middleware`.
+
 ### Documentation
 
 - Clarify builder/callback ownership, defensive route snapshots, middleware

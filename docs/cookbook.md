@@ -33,7 +33,8 @@ remain with another handler.
 ## Testing
 
 Use `routertest.MustCompile`, `Serve`, `AssertStatus`, and `RouteTable` for
-small consumer tests. Differential, fuzz, race, and security fixtures in this
+small consumer tests, and `routertest.NewClient` for fluent request and
+response assertions on status, JSON paths, headers, cookies and bodies. Differential, fuzz, race, and security fixtures in this
 repository demonstrate deeper package tests.
 
 Continue with [API Reference](api.md).
