@@ -184,3 +184,34 @@ func TestClientComparesNumbersExactly(t *testing.T) {
 		t.Fatalf("failures = %q, want both mismatches reported", recorder.failures)
 	}
 }
+
+func TestClientHeaderAssertionsReadTheRecordedResponse(t *testing.T) {
+	t.Parallel()
+
+	late := http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("X-Early", "sent")
+		_, _ = writer.Write([]byte("body"))
+		writer.Header().Set("X-Late", "never sent") // After Write: not on the wire.
+	})
+	routertest.NewClient(t, late).Get("/").
+		AssertHeader("X-Early", "sent").
+		AssertHeaderMissing("X-Late")
+	recorder := &failureRecorder{}
+	routertest.NewClient(recorder, late).Get("/").AssertHeader("X-Late", "never sent")
+	want := []string{`response header "X-Late": missing, want "never sent"`}
+	if !slices.Equal(recorder.failures, want) {
+		t.Fatalf("failures = %q, want %q", recorder.failures, want)
+	}
+}
+
+func TestClientRequestsAreBuiltLikeClientRequests(t *testing.T) {
+	t.Parallel()
+
+	echo := http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("X-Host", request.Host)
+		writer.Header().Set("X-Request-URI", request.RequestURI)
+	})
+	client := routertest.NewClient(t, echo)
+	client.Get("/a?b=1").AssertHeader("X-Host", "").AssertHeader("X-Request-URI", "")
+	client.Get("http://example.test/a").AssertHeader("X-Host", "example.test")
+}

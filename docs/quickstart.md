@@ -77,13 +77,15 @@ client.Get("/users/7").
 
 ## Signed URLs
 
-`signedurl.Sign` adds `expires` and an HMAC-SHA256 `signature` to a URL;
-`signedurl.Verify` checks a request against a list of keys at an explicit
-time, and `signedurl.Middleware` answers 403 to anything it rejects. Put the
-new key first and keep the previous key in the list until its links expire.
+`signedurl.Sign` adds `expires` and an HMAC-SHA256 `signature` to a URL for
+one HTTP method; `signedurl.Verify` checks a request against a list of keys
+at an explicit time, and `signedurl.Middleware` answers 403 to anything it
+rejects. Sign with the new key and keep the previous key in the list, in any
+order, until its links expire. Attach the middleware outside any
+`StripPrefix` mount, for example through `MountOptions.Middleware`.
 
 ```go
-link, err := signedurl.Sign(&url.URL{Path: "/unsubscribe/42"}, current, now.Add(24*time.Hour))
+link, err := signedurl.Sign(http.MethodGet, &url.URL{Path: "/unsubscribe/42"}, current, now.Add(24*time.Hour))
 verified, err := signedurl.Middleware([][]byte{current, previous}, time.Now)
 ```
 

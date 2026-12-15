@@ -111,8 +111,8 @@ func (route Route) Named(name string) Route {
 
 // With returns a copy of route with middleware appended as route-local layers
 // after any existing ones. The receiver's slice is never shared or extended,
-// and route-local layers cannot be excluded. Nil middleware functions are
-// reported by Compile, like any other route-local layer.
+// and route-local layers cannot be excluded. Register rejects nil middleware
+// functions, like any other route-local layer.
 func (route Route) With(middleware ...NamedMiddleware) Route {
 	extended := cloneRoute(route)
 	extended.Middleware = append(extended.Middleware, middleware...)

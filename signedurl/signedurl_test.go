@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	router "github.com/faustbrian/go-router/v2"
 	"github.com/faustbrian/go-router/v2/signedurl"
 )
 
@@ -26,7 +27,7 @@ func mustSign(t *testing.T, raw string, key []byte, expires time.Time) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	signed, err := signedurl.Sign(parsed, key, expires)
+	signed, err := signedurl.Sign(http.MethodGet, parsed, key, expires)
 	if err != nil {
 		t.Fatalf("Sign(%q) error = %v", raw, err)
 	}
@@ -136,31 +137,39 @@ func TestSignAndVerifyRejectInvalidInputs(t *testing.T) {
 
 	valid, _ := url.Parse("/a?x=1")
 	short := make([]byte, signedurl.MinimumKeyBytes-1)
-	if _, err := signedurl.Sign(valid, short, now); !errors.Is(err, signedurl.ErrInvalidKey) {
+	if _, err := signedurl.Sign(http.MethodGet, valid, short, now); !errors.Is(err, signedurl.ErrInvalidKey) {
 		t.Fatalf("short key error = %v", err)
 	}
 	for name, raw := range map[string]string{"expires": "/a?expires=1", "signature": "/a?signature=x", "bad query": "/a?%zz"} {
 		parsed, _ := url.Parse(raw)
-		if _, err := signedurl.Sign(parsed, newKey, now); !errors.Is(err, signedurl.ErrInvalidURL) {
+		if _, err := signedurl.Sign(http.MethodGet, parsed, newKey, now); !errors.Is(err, signedurl.ErrInvalidURL) {
 			t.Errorf("%s: Sign error = %v, want ErrInvalidURL", name, err)
 		}
 	}
-	if _, err := signedurl.Sign(&url.URL{Scheme: "mailto", Opaque: "a@example.test"}, newKey, now); !errors.Is(err, signedurl.ErrInvalidURL) {
+	if _, err := signedurl.Sign(http.MethodGet, &url.URL{Scheme: "mailto", Opaque: "a@example.test"}, newKey, now); !errors.Is(err, signedurl.ErrInvalidURL) {
 		t.Fatalf("opaque URL error = %v", err)
 	}
-	for _, relative := range []string{"*", "users/7"} {
-		if _, err := signedurl.Sign(&url.URL{Path: relative}, newKey, now); !errors.Is(err, signedurl.ErrInvalidURL) {
+	for _, relative := range []string{"*", "users/7", ""} {
+		if _, err := signedurl.Sign(http.MethodGet, &url.URL{Path: relative}, newKey, now); !errors.Is(err, signedurl.ErrInvalidURL) {
 			t.Fatalf("relative path %q error = %v", relative, err)
 		}
 	}
-	if _, err := signedurl.Sign(nil, newKey, now); !errors.Is(err, signedurl.ErrInvalidURL) {
+	if _, err := signedurl.Sign(http.MethodGet, &url.URL{Scheme: "https", Host: "example.test"}, newKey, now); !errors.Is(err, signedurl.ErrInvalidURL) {
+		t.Fatalf("empty absolute path error = %v", err)
+	}
+	for _, method := range []string{"", "GET /", "G\x00T", "PÖST"} {
+		if _, err := signedurl.Sign(method, valid, newKey, now); !errors.Is(err, signedurl.ErrInvalidURL) {
+			t.Errorf("method %q error = %v, want ErrInvalidURL", method, err)
+		}
+	}
+	if _, err := signedurl.Sign(http.MethodGet, nil, newKey, now); !errors.Is(err, signedurl.ErrInvalidURL) {
 		t.Fatalf("nil URL error = %v", err)
 	}
-	if _, err := signedurl.Sign(valid, newKey, time.Time{}); !errors.Is(err, signedurl.ErrInvalidURL) {
+	if _, err := signedurl.Sign(http.MethodGet, valid, newKey, time.Time{}); !errors.Is(err, signedurl.ErrInvalidURL) {
 		t.Fatalf("zero expiry error = %v", err)
 	}
 	withUser, _ := url.Parse("https://user:pass@example.test/a")
-	signed, err := signedurl.Sign(withUser, newKey, now)
+	signed, err := signedurl.Sign(http.MethodGet, withUser, newKey, now)
 	if err != nil || signed.User == withUser.User || signed.User.String() != "user:pass" {
 		t.Fatalf("Sign shares userinfo: %v, %v", signed, err)
 	}
@@ -219,5 +228,126 @@ func TestMiddlewareServesOnlyVerifiedRequests(t *testing.T) {
 	}
 	if _, err := signedurl.Middleware(nil, time.Now); !errors.Is(err, signedurl.ErrInvalidKey) {
 		t.Fatalf("no keys error = %v", err)
+	}
+}
+
+func TestSignatureBindsTheMethod(t *testing.T) {
+	t.Parallel()
+
+	keys := [][]byte{newKey}
+	get := mustSign(t, "/report/1", newKey, now.Add(time.Hour))
+	for method, want := range map[string]error{
+		http.MethodGet: nil, http.MethodHead: nil, "": nil,
+		http.MethodDelete: signedurl.ErrInvalidSignature, http.MethodPost: signedurl.ErrInvalidSignature,
+	} {
+		request := httptest.NewRequest(http.MethodGet, get, nil)
+		request.Method = method
+		if err := signedurl.Verify(request, keys, now); !errors.Is(err, want) {
+			t.Errorf("GET link with method %q: error = %v, want %v", method, err, want)
+		}
+	}
+	parsed, _ := url.Parse("/subscriptions/1")
+	deleteLink, err := signedurl.Sign(http.MethodDelete, parsed, newKey, now.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for method, want := range map[string]error{
+		http.MethodDelete: nil, http.MethodGet: signedurl.ErrInvalidSignature,
+		http.MethodHead: signedurl.ErrInvalidSignature, http.MethodPost: signedurl.ErrInvalidSignature,
+	} {
+		request := httptest.NewRequest(method, deleteLink.String(), nil)
+		if verifyErr := signedurl.Verify(request, keys, now); !errors.Is(verifyErr, want) {
+			t.Errorf("DELETE link with method %s: error = %v, want %v", method, verifyErr, want)
+		}
+	}
+	headLink, err := signedurl.Sign(http.MethodHead, parsed, newKey, now.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := verify(headLink.String(), keys, now); err != nil {
+		t.Fatalf("HEAD-signed link used with GET: error = %v", err)
+	}
+}
+
+func TestSignatureHasOneSpelling(t *testing.T) {
+	t.Parallel()
+
+	signed := mustSign(t, "/verify/9", newKey, now.Add(time.Hour))
+	parsed, _ := url.Parse(signed)
+	signature := parsed.Query().Get("signature")
+	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+	last := strings.IndexByte(alphabet, signature[len(signature)-1])
+	// A 32-byte value leaves two padding bits in the final character, so three
+	// other characters decode to the same bytes unless decoding is strict.
+	alternates := 0
+	for offset := 1; offset < 4; offset++ {
+		variant := signature[:len(signature)-1] + string(alphabet[last^offset])
+		target := strings.Replace(signed, signature, variant, 1)
+		if err := verify(target, [][]byte{newKey}, now); !errors.Is(err, signedurl.ErrInvalidSignature) {
+			t.Errorf("alternate spelling %q: error = %v, want ErrInvalidSignature", variant, err)
+		}
+		alternates++
+	}
+	if alternates != 3 {
+		t.Fatalf("checked %d alternate spellings, want 3", alternates)
+	}
+}
+
+func TestMiddlewareOutsideStripPrefixMountsRejectsCrossMountReplay(t *testing.T) {
+	t.Parallel()
+
+	verified, err := signedurl.Middleware([][]byte{newKey}, func() time.Time { return now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	inner := http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("X-Inner-Path", request.URL.Path)
+		writer.WriteHeader(http.StatusNoContent)
+	})
+	compile := func(t *testing.T, outside bool) http.Handler {
+		t.Helper()
+		builder := router.New()
+		for _, prefix := range []string{"/billing/", "/admin/"} {
+			options := router.MountOptions{StripPrefix: true}
+			handler := http.Handler(inner)
+			if outside {
+				// Recommended: verify the full path before StripPrefix rewrites it.
+				options.Middleware = []router.NamedMiddleware{{Name: "signed", Middleware: verified}}
+			} else {
+				handler = verified(inner) // Verifies only the stripped path.
+			}
+			if err := builder.Mount(prefix, handler, options); err != nil {
+				t.Fatal(err)
+			}
+		}
+		compiled, err := builder.Compile()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return compiled
+	}
+	link := mustSign(t, "/billing/invoices/7", newKey, now.Add(time.Hour))
+	replay := strings.Replace(link, "/billing/", "/admin/", 1)
+	serve := func(handler http.Handler, target string) int {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, target, nil))
+		return response.Code
+	}
+	outside := compile(t, true)
+	if code := serve(outside, link); code != http.StatusNoContent {
+		t.Fatalf("signed link through the mount: status %d", code)
+	}
+	if code := serve(outside, replay); code != http.StatusForbidden {
+		t.Fatalf("cross-mount replay with outside middleware: status %d, want 403", code)
+	}
+	// The hazard the documentation warns about: inside the mount, both
+	// prefixes strip to the same path, so the replay verifies.
+	inside := compile(t, false)
+	stripped := mustSign(t, "/invoices/7", newKey, now.Add(time.Hour))
+	_, query, _ := strings.Cut(stripped, "?")
+	query = "?" + query
+	if serve(inside, "/billing/invoices/7"+query) != http.StatusNoContent ||
+		serve(inside, "/admin/invoices/7"+query) != http.StatusNoContent {
+		t.Fatal("inside-mount verification no longer demonstrates the documented replay hazard")
 	}
 }

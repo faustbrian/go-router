@@ -16,7 +16,7 @@ func ExampleSign() {
 	previous := bytes.Repeat([]byte("p"), signedurl.MinimumKeyBytes)
 	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
 
-	link, err := signedurl.Sign(&url.URL{Path: "/unsubscribe/42"}, current, now.Add(24*time.Hour))
+	link, err := signedurl.Sign(http.MethodGet, &url.URL{Path: "/unsubscribe/42"}, current, now.Add(24*time.Hour))
 	if err != nil {
 		panic(err)
 	}

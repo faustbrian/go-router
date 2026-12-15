@@ -23,8 +23,9 @@ Versioning.
   shorthand routes exactly like hand-written descriptors.
 - Add `routertest.Client` with chainable request building and response
   assertions for status, headers, cookies, body fragments and JSON paths.
-- Add the `signedurl` package: HMAC-SHA256 `Sign`, `Verify` with key
-  rotation and an explicit clock, and a 403 `Middleware`.
+- Add the `signedurl` package: HMAC-SHA256 `Sign` bound to the HTTP method,
+  path and query, `Verify` with key rotation and an explicit clock, and a 403
+  `Middleware`.
 
 ### Documentation
 

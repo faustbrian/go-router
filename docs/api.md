@@ -69,7 +69,7 @@ at dot-separated paths, returning itself so assertions chain.
 
 ## Signed URLs
 
-Package `signedurl` provides `Sign(*url.URL, []byte, time.Time)`,
+Package `signedurl` provides `Sign(string, *url.URL, []byte, time.Time)`,
 `Verify(*http.Request, [][]byte, time.Time)` and
 `Middleware([][]byte, func() time.Time)`. Keys hold at least
 `MinimumKeyBytes`; errors match `ErrInvalidKey`, `ErrInvalidURL`,

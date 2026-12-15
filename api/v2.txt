@@ -389,8 +389,8 @@ func (route Route) Named(name string) Route
 func (route Route) With(middleware ...NamedMiddleware) Route
     With returns a copy of route with middleware appended as route-local layers
     after any existing ones. The receiver's slice is never shared or extended,
-    and route-local layers cannot be excluded. Nil middleware functions are
-    reported by Compile, like any other route-local layer.
+    and route-local layers cannot be excluded. Register rejects nil middleware
+    functions, like any other route-local layer.
 
 type RouteInfo struct {
 	// Name is the optional stable route name after group composition.
@@ -538,8 +538,12 @@ type Client struct {
     Client sends in-memory requests to one handler and returns responses with
     chainable assertions. It holds the explicit TestingT for every report and
     no context, server or cookie jar: each request is independent and uses
-    context.Background. A Client is safe to reuse sequentially; concurrent use
-    is limited by the handler's own synchronization and the TestingT value.
+    context.Background. Requests are built with http.NewRequestWithContext as
+    a client would, not parsed as a server would: Host comes from an absolute
+    target and is empty for a path-only one, and RequestURI is empty. Use an
+    absolute target such as "http://example.test/path" when a handler reads
+    r.Host. A Client is safe to reuse sequentially; concurrent use is limited by
+    the handler's own synchronization and the TestingT value.
 
 func NewClient(testingT TestingT, handler http.Handler) *Client
     NewClient returns a client for handler that reports failures through
@@ -605,7 +609,8 @@ func (response *Response) AssertCookieMissing(name string) *Response
 
 func (response *Response) AssertHeader(name, expected string) *Response
     AssertHeader requires the first value of the response header name to equal
-    expected. A missing header fails.
+    expected. A missing header fails. Headers are read from the recorded
+    response, so a header set after the first Write is absent, as on the wire.
 
 func (response *Response) AssertHeaderMissing(name string) *Response
     AssertHeaderMissing requires that the response has no header name.
@@ -642,10 +647,13 @@ such as email verification or unsubscribe that must work without a session.
 Keys, expiry and the verification clock are explicit arguments: the package
 reads no configuration, keeps no global key or clock, and starts no goroutines.
 
-A signature covers the escaped path and every query parameter, including the
-expiry; it does not cover the scheme, host or fragment. Verify accepts any of
-several keys so a new signing key can be introduced while links signed with the
-previous key stay valid until that key is removed.
+A signature covers the HTTP method (HEAD counts as GET), the escaped path and
+every query parameter, including the expiry. It does not cover the scheme, host,
+fragment, headers or body, so handlers behind a signed URL should read signed
+values only from r.URL.Query, never from r.FormValue, which also reads the
+unsigned body. Verify accepts any of several keys in any order, so a new signing
+key can be introduced while links signed with the previous key stay valid until
+that key is removed.
 
 CONSTANTS
 
@@ -664,12 +672,14 @@ VARIABLES
 var (
 	// ErrInvalidKey reports a missing or shorter than MinimumKeyBytes key.
 	ErrInvalidKey = errors.New("signedurl: invalid key")
-	// ErrInvalidURL reports a URL that cannot be signed: nil, opaque (such as
-	// mailto:), with a relative path (such as "*" or "users"), with a zero
-	// expiry, an unparsable query, or a query already using a reserved parameter.
+	// ErrInvalidURL reports a request that cannot be signed: an invalid method
+	// token, or a URL that is nil, opaque (such as mailto:), has an empty or
+	// relative path (such as "*" or "users"), has an unparsable query or one
+	// already using a reserved parameter, or a zero expiry.
 	ErrInvalidURL = errors.New("signedurl: invalid URL")
 	// ErrInvalidSignature reports a missing, malformed or non-matching
-	// signature or expiry, which includes any tampering with the signed URL.
+	// signature or expiry, including any change to the signed method, path or
+	// query parameters.
 	ErrInvalidSignature = errors.New("signedurl: invalid signature")
 	// ErrExpired reports a correctly signed URL whose expiry is not after now.
 	ErrExpired = errors.New("signedurl: expired")
@@ -682,21 +692,26 @@ FUNCTIONS
 func Middleware(keys [][]byte, clock func() time.Time) (func(http.Handler) http.Handler, error)
     Middleware returns router-compatible middleware that serves next only for
     requests that Verify accepts with keys at clock(). Rejected requests get
-    403 Forbidden with no body detail and never reach next. keys are copied at
-    construction; a nil clock returns ErrNilClock, and clock is called once per
-    request.
+    403 Forbidden with no body detail and never reach next. It verifies the
+    path it sees, so run it before any path rewriting, such as on a route or
+    as MountOptions.Middleware rather than inside a StripPrefix mount, or give
+    each mount its own key; otherwise a link for one mount verifies on another.
+    keys are copied at construction; a nil clock returns ErrNilClock, and clock
+    is called once per request.
 
-func Sign(u *url.URL, key []byte, expires time.Time) (*url.URL, error)
+func Sign(method string, u *url.URL, key []byte, expires time.Time) (*url.URL, error)
     Sign returns a copy of u with the expires and signature query parameters
-    added; u is not modified. The query is re-encoded in url.Values order
-    (sorted keys), expiry is truncated to whole Unix seconds, and the fragment
-    is kept but unsigned. key must hold at least MinimumKeyBytes bytes.
+    added, valid only for requests with method; u is not modified. A GET link
+    also serves HEAD. The query is re-encoded in url.Values order (sorted keys),
+    expiry is truncated to whole Unix seconds, and the fragment is kept but
+    unsigned. key must hold at least MinimumKeyBytes bytes.
 
 func Verify(request *http.Request, keys [][]byte, now time.Time) error
-    Verify checks the signature and expiry of request's URL against keys at now.
-    It returns nil when the signature matches any key and now is before the
-    expiry, ErrExpired for a valid but expired link, ErrInvalidSignature for a
-    missing, malformed or tampered one, and ErrInvalidKey when keys is empty
-    or holds a short key. Every key is tried, so verification time does not
-    reveal which key matched. Expiry is checked only after the signature,
-    so an attacker cannot learn anything from an altered expiry.
+    Verify checks the signature and expiry of request's method and URL against
+    keys at now, treating HEAD (and an empty client method) as GET. It returns
+    nil when the signature matches any key and now is before the expiry,
+    ErrExpired for a valid but expired link, ErrInvalidSignature for a missing,
+    malformed or tampered one, and ErrInvalidKey when keys is empty or holds a
+    short key. Every key is tried, so verification time does not reveal which
+    key matched. Expiry is checked only after the signature, so an attacker
+    cannot learn anything from an altered expiry.

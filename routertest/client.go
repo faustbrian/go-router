@@ -18,7 +18,11 @@ import (
 // Client sends in-memory requests to one handler and returns responses with
 // chainable assertions. It holds the explicit TestingT for every report and no
 // context, server or cookie jar: each request is independent and uses
-// context.Background. A Client is safe to reuse sequentially; concurrent use is
+// context.Background. Requests are built with http.NewRequestWithContext as a
+// client would, not parsed as a server would: Host comes from an absolute
+// target and is empty for a path-only one, and RequestURI is empty. Use an
+// absolute target such as "http://example.test/path" when a handler reads
+// r.Host. A Client is safe to reuse sequentially; concurrent use is
 // limited by the handler's own synchronization and the TestingT value.
 type Client struct {
 	testingT TestingT
@@ -175,13 +179,14 @@ func (response *Response) AssertStatus(expected int) *Response {
 }
 
 // AssertHeader requires the first value of the response header name to equal
-// expected. A missing header fails.
+// expected. A missing header fails. Headers are read from the recorded
+// response, so a header set after the first Write is absent, as on the wire.
 func (response *Response) AssertHeader(name, expected string) *Response {
 	response.testingT.Helper()
 	if !response.recorded() {
 		return response
 	}
-	values := response.Recorder.Header().Values(name)
+	values := response.Recorder.Result().Header.Values(name)
 	if len(values) == 0 {
 		response.testingT.Fatalf("response header %q: missing, want %q", name, expected)
 	} else if values[0] != expected {
@@ -194,7 +199,7 @@ func (response *Response) AssertHeader(name, expected string) *Response {
 func (response *Response) AssertHeaderMissing(name string) *Response {
 	response.testingT.Helper()
 	if response.recorded() {
-		if values := response.Recorder.Header().Values(name); len(values) > 0 {
+		if values := response.Recorder.Result().Header.Values(name); len(values) > 0 {
 			response.testingT.Fatalf("response header %q: got %q, want it missing", name, values)
 		}
 	}
