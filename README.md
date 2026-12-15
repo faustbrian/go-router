@@ -14,7 +14,7 @@ programming model. It adds deterministic composition, groups, names, safe URL
 generation, metadata, introspection, mounts, and route-scoped middleware while
 keeping handlers as ordinary `http.Handler` values.
 
-The published v2.0.1 release retains the fail-closed inherited middleware
+The published v2.1.0 release retains the fail-closed inherited middleware
 and mount defaults introduced in v2.0.0. The minimum supported toolchain
 is Go 1.27.0. The package has no runtime dependencies and no global router,
 reflection discovery, controller resolver, container, session, template, or
@@ -26,10 +26,10 @@ for the shared design language and related packages.
 
 ## Installation
 
-Install the published v2.0.1 release:
+Install the published v2.1.0 release:
 
 ```sh
-go get github.com/faustbrian/go-router/v2@v2.0.1
+go get github.com/faustbrian/go-router/v2@v2.1.0
 ```
 
 Existing v2 applications can retain released v2.0.0 while planning an
