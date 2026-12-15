@@ -21,12 +21,6 @@ Versioning.
   path and query, `Verify` with key rotation and an explicit clock, and a 403
   `Middleware`.
 
-### Documentation
-
-- Clarify builder/callback ownership, defensive route snapshots, middleware
-  exclusions, URL-generation budgets and pinned redirect serialization in Go
-  API documentation without changing routing behavior.
-
 ## [2.0.2] - 2026-10-22
 
 ### Changed
@@ -34,6 +28,12 @@ Versioning.
 - Publish the current source and documentation with a fresh immutable tag.
 - Build with Go 1.27.3 to address GO-2026-6809 in `crypto/x509`.
   Consumers should use Go 1.27.3 or newer.
+
+### Documentation
+
+- Clarify builder/callback ownership, defensive route snapshots, middleware
+  exclusions, URL-generation budgets and pinned redirect serialization in Go
+  API documentation without changing routing behavior.
 
 ## [2.0.1] - 2026-10-02
 

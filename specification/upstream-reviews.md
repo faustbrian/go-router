@@ -70,10 +70,13 @@ re-fetched from the immutable `go1.26.6` tag still match their recorded hashes.
 Go 1.26.6 through 1.26.12 and 1.27.5, and `url.go` is unchanged within each
 release line. The `server.go` changes from Go 1.26.8 to 1.26.12 and from Go
 1.27.1 to 1.27.5 touch request-body limits, expect-continue handling and
-CONNECT responses, none of them `ServeMux` matching or redirects; the
-`request.go` changes move multipart media-type parsing to an internal parser.
-The router owns none of those server or body paths, so the selected source,
-decisions and executable evidence remain unchanged.
+CONNECT responses; Go 1.27.1 to 1.27.5 also applies the header limits to
+`Trailer` header values ("[release-branch.go1.27] net/http: apply header
+limits to Trailer headers too", commit `cbb0fb8`, 2026-10-08). None of them
+touch `ServeMux` matching or redirects, and the `request.go` changes move
+multipart media-type parsing to an internal parser. The router owns none of
+those server, header-limit or body paths, so the selected source, decisions
+and executable evidence remain unchanged.
 
 ## 2026-09-24: RFC 9110 errata
 
