@@ -5,6 +5,76 @@ by [`monitoring.json`](monitoring.json). A monitoring digest changes only after
 the corresponding upstream delta has been classified against the applicable
 specification decisions.
 
+## 2026-12-15: RFC 9112 errata
+
+- **Authority:** `rfc9112-errata`
+- **URL:** https://errata.rfc-editor.org/search/?rfc_number=9112&presentation=records
+- **Previous SHA-256:**
+  `a5ae806691a53451d26294166e69b73b87af747db0a1949416e52b0d22e9906e`
+- **Reviewed SHA-256:**
+  `9e665a9451aa01a6bded7b47c918d0e4952bc0988895b7e2c09671e651eec4d6`
+- **Retrieved and reviewed:** 2026-12-15
+- **Applicability:** `ROUTER-DEC-004`
+- **Disposition:** Behavior-neutral; no router decision changes.
+
+[Errata ID 9284](https://errata.rfc-editor.org/eid9284/) was reported on
+2026-11-05 against RFC 9112 Section 3.3 and rejected on 2026-11-13. It asked
+that an invalid `Host` value never fall back to a configured default
+authority. The router neither reconstructs target URIs nor applies a default
+authority: `net/http` rejects an invalid `Host` before dispatch, and host
+patterns match the request authority as received. The rejected report changes
+no selected source, decision or executable evidence. Three consecutive
+current responses were byte-identical.
+
+## 2026-12-15: RFC 9110 errata
+
+- **Authority:** `rfc9110-errata`
+- **URL:** https://errata.rfc-editor.org/search/?rfc_number=9110&presentation=records
+- **Previous SHA-256:**
+  `cec32fd170146656d933f627b512f2e027ae5c3592f5ec7760c3627493b30505`
+- **Reviewed SHA-256:**
+  `bdd312bd1c1dc5b04ac86286bf6f1eca35fb70371c3900d8638fe98ba16c963f`
+- **Retrieved and reviewed:** 2026-12-15
+- **Applicability:** `ROUTER-DEC-003` (Errata ID 9162); no router decision for
+  Errata ID 9164
+- **Disposition:** Behavior-neutral; no router decision changes.
+
+The record set lists the same errata as the previous reviews. On 2026-11-13
+[Errata ID 9162](https://errata.rfc-editor.org/eid9162/) and
+[Errata ID 9164](https://errata.rfc-editor.org/eid9164/) moved from Reported
+to Rejected. Both earlier reviews asked for reconsideration only if they
+became Verified, so the `Allow` construction in `ROUTER-DEC-003` and the
+treatment of the Appendix A ABNF stay as they are. Three consecutive current
+responses were byte-identical.
+
+## 2026-12-15: Go releases feed
+
+- **Authority:** `go-releases`
+- **URL:** https://go.dev/dl/?mode=json&include=all
+- **Previous SHA-256:**
+  `1ed915f72633d0a72eaa2f462740153db4fe347cb56f7d1e25ec44868568f13e`
+- **Reviewed SHA-256:**
+  `bdf57b5d37a9261f68956a8c2ff0cc9bef6473ac86a5c1bf37904b3dd342c941`
+- **Retrieved and reviewed:** 2026-12-15
+- **Applicability:** `ROUTER-DEC-001` and `ROUTER-DEC-005`
+- **Disposition:** Behavior-neutral for the selected Go 1.26.6 contracts.
+
+The feed added Go 1.26.9 through 1.26.12 and Go 1.27.2 through 1.27.5 after
+the previous review. Three consecutive current responses were byte-identical.
+The Go 1.26.6 entry still identifies `go1.26.6.src.tar.gz` with SHA-256
+`a0721c54c688901448d77ad9b3ec7ea7c474730755ff891382e92ecb93ff2cb1`, matching
+`manifest.tsv`, and the monitored `server.go`, `request.go` and `url.go` bytes
+re-fetched from the immutable `go1.26.6` tag still match their recorded hashes.
+
+`pattern.go`, `routing_tree.go` and `routing_index.go` are byte-identical from
+Go 1.26.6 through 1.26.12 and 1.27.5, and `url.go` is unchanged within each
+release line. The `server.go` changes from Go 1.26.8 to 1.26.12 and from Go
+1.27.1 to 1.27.5 touch request-body limits, expect-continue handling and
+CONNECT responses, none of them `ServeMux` matching or redirects; the
+`request.go` changes move multipart media-type parsing to an internal parser.
+The router owns none of those server or body paths, so the selected source,
+decisions and executable evidence remain unchanged.
+
 ## 2026-09-24: RFC 9110 errata
 
 - **Authority:** `rfc9110-errata`
