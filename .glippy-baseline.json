@@ -9,6 +9,13 @@
       "count": 2
     },
     {
+      "rule_id": "lifecycle/no-process-control",
+      "path": "builder.go",
+      "message_key": "noprocesscontrol",
+      "source_fingerprint": "bad6fcf071881711a5b27c89940ef7c6afe6916d6fc69534c2cad5840f001201",
+      "count": 1
+    },
+    {
       "rule_id": "call-without-context",
       "path": "compatibility_security_test.go",
       "message_key": "call-without-context",
@@ -91,6 +98,13 @@
       "message_key": "call-without-context",
       "source_fingerprint": "fb0921a95c91c5d8eb78ca9d4a7e09eb66c76fd6103d4119e7ed602cbfe52029",
       "count": 2
+    },
+    {
+      "rule_id": "lifecycle/no-process-control",
+      "path": "compiler.go",
+      "message_key": "noprocesscontrol",
+      "source_fingerprint": "dc3080ae17dc6c1cf9f1d1269f9e1af26f318fa9e625b63541e957f0dcce24df",
+      "count": 1
     },
     {
       "rule_id": "call-without-context",
@@ -359,10 +373,24 @@
       "count": 1
     },
     {
+      "rule_id": "context/no-background",
+      "path": "routertest/client.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "8446401fbd1c747aa46f179d9b969f5bc349d359fcc1c059e659cf3f13e60e38",
+      "count": 1
+    },
+    {
       "rule_id": "missing-enum-switch-case",
       "path": "routertest/client.go",
       "message_key": "missing-cases",
       "source_fingerprint": "d11734d023e1db8949839838e5acb34e1d08f52f38dded4c45767da5b27f390a",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "routertest/routertest.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "3dd8a72714fb14d12f084d9e5ee297b64948f2489d368a51035cabe963df8f7d",
       "count": 1
     },
     {
