@@ -2,8 +2,6 @@
 
 [![CI](https://github.com/faustbrian/go-router/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/faustbrian/go-router/actions/workflows/ci.yml)
 [![CodeQL](https://img.shields.io/badge/CodeQL-required-blue)](https://github.com/faustbrian/go-router/actions/workflows/ci.yml)
-[![Mutation](https://img.shields.io/badge/mutation-local_or_scheduled-blue)](CONTRIBUTING.md#verification)
-[![Documentation](https://img.shields.io/badge/docs-structural_checks_in_CI-blue)](docs/)
 [![Go Reference](https://pkg.go.dev/badge/github.com/faustbrian/go-router/v2.svg)](https://pkg.go.dev/github.com/faustbrian/go-router/v2)
 [![Release](https://img.shields.io/github/v/release/faustbrian/go-router?sort=semver)](https://github.com/faustbrian/go-router/releases)
 [![Go](https://img.shields.io/badge/go-1.27.0-00ADD8?logo=go)](https://go.dev/)
@@ -19,10 +17,6 @@ and mount defaults introduced in v2.0.0. The minimum supported toolchain
 is Go 1.27.0. The package has no runtime dependencies and no global router,
 reflection discovery, controller resolver, container, session, template, or
 application lifecycle.
-
-See the versioned [Golib ecosystem index](https://github.com/faustbrian/go-library-tools/blob/v1.8.4/docs/ecosystem/README.md)
-and its [service-edge package guidance](https://github.com/faustbrian/go-library-tools/blob/v1.8.4/docs/ecosystem/design-language.md#package-families-and-selection)
-for the shared design language and related packages.
 
 ## Installation
 
@@ -88,10 +82,8 @@ immutable `http.Handler` safe for concurrent serving and introspection.
 ## Development
 
 Use ordinary Go tests and a focused two-second fuzz smoke as described in
-[CONTRIBUTING.md](CONTRIBUTING.md#verification). `make check` and `make ci`
-use bounded local assurance with the public verifier; `make ci` checks the
-specification register offline. `make check-full` retains full assurance and
-explicit online authoritative-source validation. NilAway remains advisory.
+[CONTRIBUTING.md](CONTRIBUTING.md#verification). Run `scripts/check.sh` for
+the same checks CI runs.
 
 ## License
 

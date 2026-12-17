@@ -2,9 +2,9 @@
 
 [Documentation index](README.md)
 
-The immutable v1 API baseline remains in `api/baseline.txt`. Active source and
-compatibility checks use the distinct `api/v2.txt` baseline for
-`github.com/faustbrian/go-router/v2`. The public v2 release line is available
+CI compares the exported API of
+`github.com/faustbrian/go-router/v2` against each pull request's base with
+apidiff. The public v2 release line is available
 with this major-version module identity; review the migration guide before
 upgrading a v1 application.
 
